@@ -2,6 +2,29 @@
 
 All notable changes to the custom Claude Code statusline.
 
+## v1.5.0 — 2026-12-01 — install.sh installs claude-usage
+
+### Added
+- **`./install.sh` installs [claude-usage](https://github.com/AnapatAut/Claude-Usage)
+  too**, so the status line reads its usage numbers from it instead of
+  fetching by itself. No question; `./install.sh --no-claude-usage` skips it.
+  - Pinned: it installs claude-usage 0.1.4, the version this release was
+    tested with, and only if the downloaded release matches the sha256 written
+    in `install.sh`.
+  - Installed without its timer: it fetches only while a status line asks
+    for numbers, at most once per 30 s, and not at all while no session is
+    open.
+  - An existing claude-usage is left alone (its timer choice too); one older
+    than 0.1.4 gets the upgrade command printed.
+  - Skipped, with one line saying why, on anything but Linux x86_64, as root,
+    when `HOME` is not your own home, or when `sha256sum`, `awk` or `tar` is
+    missing.
+  - Nothing in this step can fail the status line install: a failed download,
+    a mismatched checksum or claude-usage refusing prints a message, and the
+    status line keeps its own fetch.
+- `./uninstall.sh` leaves claude-usage installed (other tools may use it) and
+  prints how to remove it.
+
 ## v1.4.0 — 2026-11-26 — Usage limits from claude-usage
 
 ### Added

@@ -60,7 +60,7 @@ user@host:~/some/long/project/dir
   Shows only the windows the account reports: both, Session only, Weekly
   only, or no badge at all (API-key setups report none).
   - **With [claude-usage](https://github.com/AnapatAut/Claude-Usage)
-    installed** (optional, Linux): the numbers come from it. claude-usage is
+    installed** (Linux; `./install.sh` installs it): the numbers come from it. claude-usage is
     one fetcher for every tool on the machine, so the usage endpoint gets one
     caller instead of one per tool. The status line looks only at
     `~/.local/bin/claude-usage` (a regular executable file, not a symlink;
@@ -145,7 +145,8 @@ steps: see [MAINTAINING.md](MAINTAINING.md).
 ## Install
 
 ```sh
-./install.sh
+./install.sh                     # also installs claude-usage (Linux x86_64)
+./install.sh --no-claude-usage   # the status line only
 ```
 
 Copies `statusline.sh` to `~/.claude/` and merges the `statusLine` key into
@@ -156,14 +157,31 @@ own files stay. If `settings.json` is a symlink (GNU stow, chezmoi), the file
 it points to is edited and the link kept; if that file is read-only (Nix
 home-manager), install stops and prints the `statusLine` entry to add there.
 
+Then, on Linux x86_64, it installs
+[claude-usage](https://github.com/AnapatAut/Claude-Usage), the usage fetcher
+the status line reads from (see Session / Weekly limits above):
+
+- The version this release was tested with (pinned in `install.sh`), checked
+  against the sha256 written there before anything runs; then claude-usage's
+  own installer, without its timer, so it fetches only while a status line
+  asks, at most once per 30 s.
+- claude-usage calls an endpoint Anthropic doesn't document for other
+  programs, with your Claude Code login; read
+  [its notes](https://github.com/AnapatAut/Claude-Usage#before-you-use-it)
+  before you use it. `--no-claude-usage` skips it.
+- Already installed: left alone, its timer choice too (an older version gets
+  the upgrade command printed). On macOS, ARM, as root, with `HOME` not your
+  own home, or when the download fails or doesn't match: one line saying why,
+  and the status line fetches by itself. This step never fails the install.
+
 Requires `jq` (1.6 or newer; 1.5 lacks `round` and `IN`, so the badge skips
 the transcript estimate and the env window) and `curl` (7.55 or newer, for
 headers on stdin). Machine must be logged into Claude Code
 (`~/.claude/.credentials.json`) for the pre-first-message live limit fetch;
-without it the limits segment simply appears after the first message. Optional:
-[claude-usage](https://github.com/AnapatAut/Claude-Usage) (Linux x86_64), then
-the status line takes its numbers from it and stops fetching by itself; it
-needs `timeout` (coreutils) to call it.
+without it the limits segment simply appears after the first message. On Linux
+x86_64, install also needs `sha256sum`, `awk` and `tar` for claude-usage
+(without them it skips claude-usage), and the status line needs `timeout`
+(coreutils) to call claude-usage.
 
 If a different `statusline.sh` already exists, install backs it up
 (`statusline.sh.pre-install.<timestamp>`) before overwriting.
@@ -179,7 +197,8 @@ Removes only what install added: the script, the `statusLine` key in
 entry a version before v1.3.0 may have added. Everything else — other
 settings keys, other hooks, permissions, credentials, caveman plugin files —
 is untouched, and a timestamped `settings.json` backup is written before the
-key is removed. A symlinked `settings.json` is edited through the link, as in
+key is removed. claude-usage stays installed, since other tools may use
+it; uninstall prints `claude-usage uninstall` for removing it. A symlinked `settings.json` is edited through the link, as in
 install; a read-only one stops the uninstall until the key is removed at its
 source, then a rerun finishes.
 

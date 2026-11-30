@@ -101,6 +101,18 @@ Each of these is described in the header comment of the context block in
     claude-usage keeps the pipe open). When claude-usage changes its schema,
     re-read its README before accepting the new number.
   - **claude-usage missing** (always on macOS): our own fetch, below.
+  - `install.sh` installs claude-usage (Linux x86_64, not as root, `HOME` =
+    the passwd home), pinned: `CU_VER` and `CU_SHA`, the sha256 of the release
+    tarball (the release's only asset; its `SHA256SUMS` sits inside and only
+    shows the files arrived whole). A fresh install gets `--no-timer`; an
+    existing one is left alone, so its owner's timer choice stays. Exit codes
+    of claude-usage's `install.sh`: 1 refused or its own check failed, nothing
+    changed; 2 usage; 3 stopped part-way (rerun the same command). After it,
+    `claude-usage install --status`: 0 healthy, 1 not installed, 4 problems.
+    Nothing in that step may fail the status line install. It runs before the
+    script is copied and the old store deleted: with no store, a status line
+    without claude-usage fetches at once, and claude-usage's first fetch a
+    second later draws a 429 (seen on the first live install).
 - Source of our own fetch: `GET https://api.anthropic.com/api/oauth/usage`
   with the OAuth token, at most once per 30 s across all sessions. If it can't
   be reached, the badge uses the `rate_limits` Claude Code sends to the
@@ -124,20 +136,39 @@ Each of these is described in the header comment of the context block in
 - File times in the fallback come from `stat -c` (GNU) or `stat -f` (macOS,
   BSD), picked from `$OSTYPE`. A stat that fails reads as "never fetched" and
   makes every redraw fetch, so test both forms after touching that code.
-- Tests (kept outside the repo): the fallback suite (fake `curl`, throwaway
-  `CLAUDE_CONFIG_DIR` and `HOME`) and the client suite (fake `claude-usage`
-  for every answer shape, plus a fake BSD `stat` for the macOS path). A client
-  test must also show that no `curl` runs and no store is written.
+- Tests in `tests/` (Linux; not in the release tarball): `limits-test.sh`, the
+  fallback suite (fake `curl`, throwaway `CLAUDE_CONFIG_DIR` and `HOME`), and
+  `client-test.sh`, the client suite (fake `claude-usage` for every answer
+  shape, plus a fake BSD `stat` for the macOS path). A client test must also
+  show that no `curl` runs and no store is written.
+- `tests/install-test.sh`: a fake release tarball with the
+  pin swapped for its sha256, fake `curl`, `uname`, `id` and `getent`, and a
+  throwaway `HOME`. Every case must end with exit 0 and the status line
+  installed. One case uses the real pinned tarball with the real pin: the real
+  claude-usage then refuses the throwaway `HOME`, changing nothing.
+- `tests/run-all.sh [real claude-usage tarball]` runs all three (about 4
+  minutes) and fails if the real status line, settings, `~/.local/bin`,
+  claude-usage's manifest folder or the systemd user units changed meanwhile
+  (not its state folder, which a live claude-usage writes on every fetch). Fake tokens only;
+  no network.
 
 ## Releasing
 
-1. Rename the CHANGELOG `Unreleased` heading to `vX.Y.Z — YYYY-MM-DD — <title>`.
-2. Commit, then `git tag -a vX.Y.Z -m "..."` and push `main` and the tag.
-3. `./make-tarball.sh`, then check it:
+1. claude-usage pin: if a newer claude-usage release should ship, test the
+   client against it, then set `CU_VER` and `CU_SHA` in `install.sh`. Take the
+   sha256 from a fresh download, and check its attestation with
+   `gh attestation verify <tarball> --repo AnapatAut/Claude-Usage` (needs a
+   `gh` newer than Ubuntu's 2.45; an API lookup that an attestation exists is
+   not a verification). Run `tests/run-all.sh <that tarball>`.
+2. `tests/run-all.sh` passes.
+3. Rename the CHANGELOG `Unreleased` heading to `vX.Y.Z — YYYY-MM-DD — <title>`.
+4. Commit, then `git tag -a vX.Y.Z -m "..."` and push `main` and the tag.
+5. `./make-tarball.sh`, then check it:
    - `tar tvzf claude-statusline.tar.gz` shows owner `0/0`, and the scripts
      have the execute bit;
    - no local user, host or path in the files or the archive.
-4. `gh release create vX.Y.Z claude-statusline.tar.gz --title "..." --notes-file <that CHANGELOG section>`.
-5. Download the asset again, extract it, and run `./install.sh` against a
-   throwaway `CLAUDE_CONFIG_DIR`.
-6. Delete the local tarball (it is gitignored, not committed).
+6. `gh release create vX.Y.Z claude-statusline.tar.gz --title "..." --notes-file <that CHANGELOG section>`.
+7. Download the asset again, extract it, and run
+   `./install.sh --no-claude-usage` against a throwaway `CLAUDE_CONFIG_DIR`
+   (without the flag it installs claude-usage into the real home).
+8. Delete the local tarball (it is gitignored, not committed).

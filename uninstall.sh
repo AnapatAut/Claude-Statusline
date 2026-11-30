@@ -3,6 +3,8 @@
 # installs before v1.3.0 wired). Explicitly untouched: all other settings.json
 # keys and hooks (permissions, model, plugins...), credentials, caveman plugin
 # files (the statusline only ever read those), and anything else in ~/.claude.
+# claude-usage, which install.sh may have installed, stays (other tools may
+# use it); the end of the run says how to remove it.
 #
 # Safety rails:
 #   - settings.json: deletes just the statusLine key, and only if its command
@@ -104,5 +106,10 @@ rm -f "$CFG/.statusline-limits-fetch" "$CFG/.statusline-limits-fetch.tried"
 rm -f "$CFG"/.statusline-limits-fetch.?????? 2>/dev/null || true   # temp from an interrupted write
 rmdir "$CFG/.statusline-limits-fetch.lock" 2>/dev/null || true
 echo "runtime store cleaned"
+
+# 5. claude-usage stays: other tools may read it too
+if [ -e "$HOME/.local/bin/claude-usage" ]; then
+  echo "claude-usage left installed (other tools may use it); to remove it: claude-usage uninstall"
+fi
 
 echo "Done. Open sessions drop the statusline once restarted."
