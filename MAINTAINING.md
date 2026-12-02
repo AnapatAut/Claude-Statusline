@@ -2,7 +2,8 @@
 
 Notes for keeping the statusline accurate as Claude Code and the plugins it
 reads change. Last full check: Claude Code 2.1.317, caveman 4.0.1
-(2026-11-03).
+(2026-11-03). Rules re-read against 2.1.333 (2026-12-02), without a
+reference port: rule 5 updated, the rest unchanged; see "Not mirrored".
 
 ## After a Claude Code update
 
@@ -52,12 +53,29 @@ Each of these is described in the header comment of the context block in
 4. Estimator: chars / 3 (4 for the older-model set), images and documents
    2000, JSON text documents 2, `tool_use` as name + JSON input.
 5. Cleared tokens: sum of `clear_tool_uses_20250919` edits, capped at
-   `client_estimated_cleared_input_tokens`.
+   `client_estimated_cleared_input_tokens`; that estimate alone, uncapped,
+   when `client_cut_tool_uses` > 0 (no edits needed) or when
+   `client_estimate_measured_from_prompts` is `true` and the sum is > 0
+   (2.1.333).
 6. Threshold: `min(window, autoCompactWindow) - min(max output, 20000) -
    13000`; percent override as `min(floor(window * pct / 100), window -
    13000)`.
 7. Window: env, then settings (user < project < local < managed; a
    top-level value resets lower per-model entries), then the model default.
+
+### Not mirrored (known gaps, 2.1.333)
+
+- Cleared tokens come from the last assistant line with real usage, walking
+  past other `message.id`s; the badge looks only inside the anchor's.
+- Estimator extras: images in a message's `taskDelivery` (2000 each), a
+  compact summary's `earlierMessages` text, attachments rendered before
+  counting, PDF reads (3000 per page). None seen in local transcripts.
+- An estimator by character kind behind a feature flag (off by default).
+- A resumed session loaded above half its threshold gets a raised window
+  (about twice the loaded tokens + 33k, capped at the model window) when the
+  window comes from user settings: the badge sits at 100% meanwhile.
+- Server, experiment and model-default windows behind `"auto"`, and the rule
+  that puts off compaction when no prompt came since the last summary.
 
 ### Testing a change
 
@@ -68,7 +86,7 @@ Each of these is described in the header comment of the context block in
   runs; re-check it on a copy.
 - Small JSONL fixtures for each rule (cap, negative values, zero-usage
   iterations, boundary, sidechain lines) catch regressions the real
-  transcripts never hit.
+  transcripts never hit. `tests/context-test.sh` holds them for rule 5.
 - Feed the statusline crafted stdin JSON with a throwaway
   `CLAUDE_CONFIG_DIR` and `HOME`, so real settings never leak into the
   result.
@@ -146,7 +164,7 @@ Each of these is described in the header comment of the context block in
   throwaway `HOME`. Every case must end with exit 0 and the status line
   installed. One case uses the real pinned tarball with the real pin: the real
   claude-usage then refuses the throwaway `HOME`, changing nothing.
-- `tests/run-all.sh [real claude-usage tarball]` runs all three (about 4
+- `tests/run-all.sh [real claude-usage tarball]` runs all four (about 4
   minutes) and fails if the real status line, settings, `~/.local/bin`,
   claude-usage's manifest folder or the systemd user units changed meanwhile
   (not its state folder, which a live claude-usage writes on every fetch). Fake tokens only;

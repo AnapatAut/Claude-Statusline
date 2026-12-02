@@ -51,7 +51,7 @@ fi
 # use (integer, floored, clamped at 100% = compaction fires now) and the
 # budget itself, plain dim text (no tier tint — informational).
 # The count mirrors what Claude Code's own trigger compares (checked against
-# the 2.1.317 bundle), not just the last API usage:
+# the 2.1.317 bundle, rules re-read against 2.1.333), not just the last API usage:
 #   anchor = the last real API response in the transcript: skips synthetic
 #            (<synthetic> model, interrupt/rejection stubs), unmetered and
 #            all-zero-usage assistant lines; stops at a compact_boundary
@@ -64,8 +64,10 @@ fi
 #   + estimate of every line after the anchor (tool results, attachments,
 #     the response's later blocks) at the trigger's chars-per-token rule:
 #     3 (4 for pre-4.7 models), images 2000, json text documents 2
-#   + tokens the server cleared by context editing (clear_tool_uses), which
-#     the trigger adds back, capped at the client's own estimate when sent
+#   + tokens cleared by context editing (clear_tool_uses), which the trigger
+#     adds back: the server's sum capped at the client's own estimate when
+#     sent; the estimate alone when Claude Code cut tool results itself or
+#     measured the estimate from the prompts
 # No transcript, or a response not yet written to it: last usage alone. No
 # anchor (fresh session, right after a compaction): pending alone, again
 # matching the trigger.
@@ -165,14 +167,25 @@ if [ -n "$cx_base" ] && [ -n "$cx_win" ] && [ "${#cx_win}" -le 12 ] && [ "${#cx_
         and (.message.usage | m7 | (.i + .cc + .cr) > 0);
       def sbe: if .type == "assistant" and (.message | type) == "object" and (.message | has("id"))
         and .message.model != "<synthetic>" then [.message.id] else null end;
-      def cleared:  # server context editing, added back by the trigger; null = look further back
+      def cleared:  # context editing, added back by the trigger; null = look further back
+        def cnt: type == "number" and . >= 0;
         if (.message.context_management | type) == "object" then
-          .message.context_management.client_estimated_cleared_input_tokens as $c  # 2.1.317 caps at it
-          | ([.message.context_management.applied_edits[]?
-            | select(type == "object" and .type == "clear_tool_uses_20250919" and (.cleared_input_tokens | type) == "number"
-                     and .cleared_input_tokens >= 0)
-            | .cleared_input_tokens] | add // 0)
-          | if ($c | type) == "number" and $c >= 0 and $c < . then $c else . end
+          .message.context_management as $m
+          | $m.client_estimated_cleared_input_tokens as $c
+          | if ($m.client_cut_tool_uses | cnt) and $m.client_cut_tool_uses > 0 then
+              # Claude Code cut tool results itself: its own estimate, as is (2.1.333)
+              (if ($c | cnt) then $c else 0 end)
+            else
+              (if ($m.applied_edits | type) == "array" then
+                 [$m.applied_edits[] | select(type == "object" and .type == "clear_tool_uses_20250919"
+                    and (.cleared_input_tokens | cnt)) | .cleared_input_tokens] | add // 0
+               else 0 end) as $a
+              # the server sum, capped at the client estimate unless that was
+              # measured from the prompts (then the estimate, uncapped: 2.1.333)
+              | if ($c | cnt) | not then $a
+                elif $m.client_estimate_measured_from_prompts == true and $a > 0 then $c
+                elif $c < $a then $c else $a end
+            end
         elif .message.stop_reason != null then 0 else null end;
       (last(label $out | foreach (inputs | fromjson? | select(type == "object" and .isSidechain != true)) as $l (
         { pend: 0, tent: 0, id: null, last: 0, tok: 0, anc: false, cl: null, done: false };

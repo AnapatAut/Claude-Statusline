@@ -13,7 +13,7 @@ user@host:~/some/long/project/dir
   clamped, so `100%` shows exactly when compaction fires and never before
   (`99%` means within 1%, about 4.7k tokens, of it). Plain dim text, no tier
   colors: context is informational, not a limit. Checked against the
-  Claude Code 2.1.317 bundle.
+  Claude Code 2.1.317 bundle; rules re-read against 2.1.333.
   - **Count** — what Claude Code's compaction trigger compares, not just the
     last API usage. The anchor is the last real API response in the
     transcript (synthetic, interrupt-stub, unmetered and zero-usage lines are
@@ -24,7 +24,9 @@ user@host:~/some/long/project/dir
     the anchor, at the trigger's own rule (3 chars per token, 4 for pre-4.7
     models; images 2000; JSON text documents 2) + tokens the server cleared
     by context editing, which the trigger adds back (capped at the client's
-    own estimate when the response carries one). The transcript is walked
+    own estimate when the response carries one; that estimate alone when
+    Claude Code cut tool results itself or measured it from the prompts).
+    The transcript is walked
     backwards with `tac` and the walk stops at the anchor, so large
     transcripts stay cheap.
   - **Budget** — mirrors the `/context` auto-compact threshold:
@@ -52,7 +54,9 @@ user@host:~/some/long/project/dir
   - **Not visible to the statusline** — a server-tuned window behind
     `"auto"`, `--settings` flag files, and model aliases (such as `opus`) used
     as `modelSettings` keys. Attachments are estimated from their raw text,
-    without the wrapper Claude Code adds.
+    without the wrapper Claude Code adds. A session resumed with a lot of
+    context can get a larger window from Claude Code for a while; the badge
+    then sits at 100% while nothing compacts.
   - **vs `/context`** — `/context` reports a lower token count: the last
     usage without output tokens or pending lines, and its percentage is of
     the full window, not the compact budget.

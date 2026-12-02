@@ -2,6 +2,23 @@
 
 All notable changes to the custom Claude Code statusline.
 
+## v1.5.1 — 2026-12-02 — context count follows Claude Code 2.1.333
+
+### Fixed
+- **Context count follows Claude Code 2.1.333's cleared-token rule.** When
+  Claude Code cut old tool results itself, or measured its estimate of the
+  cleared tokens from the prompts, the trigger adds that estimate back as is;
+  the badge counted 0 or the smaller server sum, so it read low.
+
+### Added
+- `tests/context-test.sh`: fixtures for the cleared-token rule, run by
+  `tests/run-all.sh`.
+
+### Docs
+- README and MAINTAINING: the rules re-read against 2.1.333, and what the
+  badge does not mirror (MAINTAINING, "Not mirrored"), including a resumed
+  session that gets a larger window for a while.
+
 ## v1.5.0 — 2026-12-01 — install.sh installs claude-usage
 
 ### Added

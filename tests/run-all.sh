@@ -19,7 +19,7 @@ fingerprint() {
 }
 before=$(fingerprint)
 failed=""
-for t in install-test client-test limits-test; do
+for t in install-test client-test context-test limits-test; do
   echo "=== $t"
   args=(); [ "$t" = install-test ] && [ -n "${1:-}" ] && args=("$D/.." "$1")
   if bash "$D/$t.sh" "${args[@]}" > "${TMPDIR:-/tmp}/statusline-$t.$$.log" 2>&1; then
